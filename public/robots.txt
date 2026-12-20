@@ -1,0 +1,25 @@
+# JOYFLICKX — Search Engine Robots Policy
+# https://joyflickx.ai.studio/
+
+User-agent: *
+Allow: /
+Allow: /flick/
+Allow: /shorts/
+
+# Private, authenticated, and administrative endpoints
+Disallow: /admin
+Disallow: /admin/
+Disallow: /api/
+Disallow: /chat
+Disallow: /chat/
+Disallow: /calls/
+Disallow: /settings
+Disallow: /settings/
+Disallow: /account
+Disallow: /account/
+Disallow: /profile/edit
+Disallow: /notifications
+Disallow: /notifications/
+
+# Sitemap location
+Sitemap: https://joyflickx.ai.studio/sitemap.xml

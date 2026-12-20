@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#0B1124"/>
+      <stop offset="100%" stop-color="#060811"/>
+    </linearGradient>
+    <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3B82F6"/>
+      <stop offset="55%" stop-color="#6366F1"/>
+      <stop offset="100%" stop-color="#8B5CF6"/>
+    </linearGradient>
+    <linearGradient id="smile" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#F59E0B"/>
+      <stop offset="100%" stop-color="#FBBF24"/>
+    </linearGradient>
+  </defs>
+  <rect width="512" height="512" rx="112" fill="url(#bg)"/>
+  <rect x="64" y="64" width="384" height="384" rx="88" fill="url(#brand)" opacity="0.16"/>
+  <rect x="88" y="88" width="336" height="336" rx="76" fill="url(#brand)"/>
+  <polygon points="214,174 342,252 214,330" fill="#FFFFFF"/>
+  <path d="M158 358 Q256 410 356 356" fill="none" stroke="url(#smile)" stroke-width="20" stroke-linecap="round"/>
+  <path d="M342 346 L364 355 L351 376" fill="none" stroke="url(#smile)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

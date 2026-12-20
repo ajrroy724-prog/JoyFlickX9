@@ -1,0 +1,8 @@
+[{
+      "relation": ["delegate_permission/common.handle_all_urls"],
+      "target": {
+        "namespace": "android_app",
+        "package_name": "studio.ai.joyflickx.twa",
+        "sha256_cert_fingerprints": ["06:8E:76:A8:0A:C2:C1:5E:54:4E:74:D5:6E:B3:28:F1:64:BB:E8:82:7E:44:8C:A6:84:4C:1A:1F:20:51:5C:EB"]
+      }
+    }]

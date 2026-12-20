@@ -1,0 +1,14 @@
+{
+  "appId": "com.joyflickx.app",
+  "appName": "JOYFLICKX",
+  "webDir": "dist",
+  "bundledWebRuntime": false,
+  "server": {
+    "url": "https://joy-flickx.vercel.app",
+    "cleartext": false
+  },
+  "android": {
+    "allowMixedContent": false,
+    "captureInput": true
+  }
+}

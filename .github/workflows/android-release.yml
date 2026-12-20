@@ -1,0 +1,253 @@
+name: Android Release Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+    paths:
+      - 'android/**'
+      - 'capacitor.config.json'
+      - 'scripts/build-android-release.sh'
+      - 'scripts/generate-android-assets.sh'
+      - 'src/lib/appVersion.ts'
+      - 'src/lib/nativeAndroid.ts'
+      - 'public/offline.html'
+      - 'public/pwa-512x512.png'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/android-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-android-release:
+    name: Build & Verify Signed Android APK + AAB
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify required project files and lockfile
+        shell: bash
+        run: |
+          set -euo pipefail
+          required_files=(
+            "package.json"
+            "package-lock.json"
+            "capacitor.config.json"
+            "android/app/build.gradle"
+            "android/build.gradle"
+            "android/variables.gradle"
+            "android/gradlew"
+            "scripts/build-android-release.sh"
+            "src/lib/appVersion.ts"
+          )
+          missing=0
+          for f in "${required_files[@]}"; do
+            if [ ! -f "$f" ]; then
+              echo "::error::Required file is missing from the repository: $f"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            echo "::error::Aborting build because one or more required project files or package-lock.json are missing."
+            exit 1
+          fi
+
+      - name: Verify required signing secrets are configured
+        shell: bash
+        env:
+          HAS_KEYSTORE_B64: ${{ secrets.JOYFLICKX_KEYSTORE_BASE64 != '' }}
+          HAS_STORE_PASS: ${{ secrets.JOYFLICKX_KEYSTORE_PASSWORD != '' }}
+          HAS_KEY_ALIAS: ${{ secrets.JOYFLICKX_KEY_ALIAS != '' }}
+          HAS_KEY_PASS: ${{ secrets.JOYFLICKX_KEY_PASSWORD != '' }}
+        run: |
+          set -euo pipefail
+          missing=()
+          [ "$HAS_KEYSTORE_B64" = "true" ] || missing+=("JOYFLICKX_KEYSTORE_BASE64")
+          [ "$HAS_STORE_PASS" = "true" ] || missing+=("JOYFLICKX_KEYSTORE_PASSWORD")
+          [ "$HAS_KEY_ALIAS" = "true" ] || missing+=("JOYFLICKX_KEY_ALIAS")
+          [ "$HAS_KEY_PASS" = "true" ] || missing+=("JOYFLICKX_KEY_PASSWORD")
+          if [ "${#missing[@]}" -gt 0 ]; then
+            echo "::error::Missing required GitHub Actions signing secret(s): ${missing[*]}. Configure them under Repository Settings -> Secrets and variables -> Actions."
+            exit 1
+          fi
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android SDK 34 platform, build-tools, and bundletool
+        shell: bash
+        env:
+          BUNDLETOOL_VERSION: '1.17.2'
+          BUNDLETOOL_PATH: ${{ runner.temp }}/bundletool-all.jar
+        run: |
+          set -euo pipefail
+          yes | sdkmanager --licenses >/dev/null 2>&1 || true
+          sdkmanager "platform-tools" "platforms;android-34" "build-tools;34.0.0"
+
+          if [ ! -d "${ANDROID_HOME}/platforms/android-34" ]; then
+            echo "::error::Android SDK platform android-34 was not installed under ${ANDROID_HOME}."
+            exit 1
+          fi
+          if [ ! -x "${ANDROID_HOME}/build-tools/34.0.0/apksigner" ]; then
+            echo "::error::apksigner not found at ${ANDROID_HOME}/build-tools/34.0.0/apksigner."
+            exit 1
+          fi
+          if [ ! -x "${ANDROID_HOME}/build-tools/34.0.0/aapt2" ]; then
+            echo "::error::aapt2 not found at ${ANDROID_HOME}/build-tools/34.0.0/aapt2."
+            exit 1
+          fi
+          command -v keytool >/dev/null 2>&1 || { echo "::error::keytool is missing."; exit 1; }
+          command -v jarsigner >/dev/null 2>&1 || { echo "::error::jarsigner is missing."; exit 1; }
+
+          curl -fsSL -o "${BUNDLETOOL_PATH}" \
+            "https://github.com/google/bundletool/releases/download/${BUNDLETOOL_VERSION}/bundletool-all-${BUNDLETOOL_VERSION}.jar"
+          java -jar "${BUNDLETOOL_PATH}" version
+
+      - name: Install dependencies using lockfile
+        shell: bash
+        run: npm ci
+
+      - name: Decode and validate release keystore in runner temp directory
+        shell: bash
+        env:
+          JOYFLICKX_KEYSTORE_BASE64: ${{ secrets.JOYFLICKX_KEYSTORE_BASE64 }}
+          JOYFLICKX_KEYSTORE_PASSWORD: ${{ secrets.JOYFLICKX_KEYSTORE_PASSWORD }}
+          JOYFLICKX_KEY_ALIAS: ${{ secrets.JOYFLICKX_KEY_ALIAS }}
+          KEYSTORE_FILE: ${{ runner.temp }}/joyflickx-release.keystore
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$JOYFLICKX_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 --decode > "$KEYSTORE_FILE"
+          chmod 600 "$KEYSTORE_FILE"
+          if [ ! -s "$KEYSTORE_FILE" ]; then
+            echo "::error::Decoded release keystore is empty."
+            exit 1
+          fi
+          keytool -list \
+            -keystore "$KEYSTORE_FILE" \
+            -storepass:env JOYFLICKX_KEYSTORE_PASSWORD \
+            -alias "$JOYFLICKX_KEY_ALIAS" >/dev/null 2>&1 || {
+              echo "::error::Unable to open release keystore with the configured password and alias. Verify JOYFLICKX_KEYSTORE_BASE64, JOYFLICKX_KEYSTORE_PASSWORD, and JOYFLICKX_KEY_ALIAS."
+              exit 1
+            }
+
+      - name: Build and sign Android release APK and AAB
+        shell: bash
+        env:
+          CI: 'true'
+          NODE_ENV: 'production'
+          JOYFLICKX_REQUIRE_SIGNING_ENV: '1'
+          JOYFLICKX_REQUIRE_BUNDLETOOL: '1'
+          BUNDLETOOL_JAR: ${{ runner.temp }}/bundletool-all.jar
+          JOYFLICKX_KEYSTORE_PATH: ${{ runner.temp }}/joyflickx-release.keystore
+          JOYFLICKX_KEYSTORE_PASSWORD: ${{ secrets.JOYFLICKX_KEYSTORE_PASSWORD }}
+          JOYFLICKX_KEY_ALIAS: ${{ secrets.JOYFLICKX_KEY_ALIAS }}
+          JOYFLICKX_KEY_PASSWORD: ${{ secrets.JOYFLICKX_KEY_PASSWORD }}
+          JOYFLICKX_GRADLE_TIMEOUT_SEC: '600'
+          JOYFLICKX_GRADLE_MAX_WORKERS: '2'
+        run: npm run android:build-release
+
+      - name: Independently verify APK, AAB, checksums, and release manifest
+        shell: bash
+        env:
+          BUNDLETOOL_JAR: ${{ runner.temp }}/bundletool-all.jar
+        run: |
+          set -euo pipefail
+          MANIFEST="storage/android-releases/release-manifest.json"
+          if [ ! -f "$MANIFEST" ]; then
+            echo "::error::Expected release manifest was not generated at $MANIFEST."
+            exit 1
+          fi
+
+          APK_FILE="storage/android-releases/$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).filename")"
+          AAB_FILE="storage/android-releases/$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).aabFilename")"
+          EXPECTED_APK_SHA="$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).sha256")"
+          EXPECTED_AAB_SHA="$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).aabSha256")"
+          CERT_SHA="$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).signingCertSha256")"
+          VERSION_NAME="$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).versionName")"
+          VERSION_CODE="$(node -p "JSON.parse(require('fs').readFileSync('$MANIFEST','utf8')).versionCode")"
+
+          [ -s "$APK_FILE" ] || { echo "::error::Signed APK missing or empty: $APK_FILE"; exit 1; }
+          [ -s "$AAB_FILE" ] || { echo "::error::Signed AAB missing or empty: $AAB_FILE"; exit 1; }
+
+          ACTUAL_APK_SHA="$(sha256sum "$APK_FILE" | awk '{print $1}')"
+          ACTUAL_AAB_SHA="$(sha256sum "$AAB_FILE" | awk '{print $1}')"
+
+          if [ "$ACTUAL_APK_SHA" != "$EXPECTED_APK_SHA" ]; then
+            echo "::error::APK SHA-256 mismatch between file and release-manifest.json."
+            exit 1
+          fi
+          if [ "$ACTUAL_AAB_SHA" != "$EXPECTED_AAB_SHA" ]; then
+            echo "::error::AAB SHA-256 mismatch between file and release-manifest.json."
+            exit 1
+          fi
+
+          "${ANDROID_HOME}/build-tools/34.0.0/apksigner" verify --verbose --print-certs "$APK_FILE"
+          BADGING="$("${ANDROID_HOME}/build-tools/34.0.0/aapt2" dump badging "$APK_FILE")"
+          echo "$BADGING" | grep -E "^(package:|sdkVersion:|targetSdkVersion:)"
+          echo "$BADGING" | grep -q "name='com.joyflickx.app'" || {
+            echo "::error::APK package ID does not match com.joyflickx.app."
+            exit 1
+          }
+
+          jarsigner -verify -verbose -certs "$AAB_FILE" >/dev/null
+          java -jar "$BUNDLETOOL_JAR" validate --bundle="$AAB_FILE"
+
+          {
+            echo "### JOYFLICKX Android Release Verification"
+            echo "- **Package ID:** \`com.joyflickx.app\`"
+            echo "- **Version:** \`v${VERSION_NAME}\` (versionCode \`${VERSION_CODE}\`)"
+            echo "- **APK:** \`$(basename "$APK_FILE")\` (\`$(stat -c%s "$APK_FILE")\` bytes)"
+            echo "- **APK SHA-256:** \`${ACTUAL_APK_SHA}\`"
+            echo "- **AAB:** \`$(basename "$AAB_FILE")\` (\`$(stat -c%s "$AAB_FILE")\` bytes)"
+            echo "- **AAB SHA-256:** \`${ACTUAL_AAB_SHA}\`"
+            echo "- **Signing Cert SHA-256:** \`${CERT_SHA}\`"
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Clean up temporary signing material
+        if: always()
+        shell: bash
+        env:
+          KEYSTORE_FILE: ${{ runner.temp }}/joyflickx-release.keystore
+        run: |
+          set -euo pipefail
+          rm -f "$KEYSTORE_FILE"
+          if find storage/android-releases -maxdepth 2 \( -name '*.keystore' -o -name '*.jks' -o -name '*.p12' -o -name 'keystore.properties' \) 2>/dev/null | grep -q .; then
+            echo "::error::Sensitive signing material detected inside artifact directory."
+            exit 1
+          fi
+
+      - name: Upload verified Android release artifacts
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: joyflickx-android-release
+          path: |
+            storage/android-releases/JOYFLICKX-v*-android-release.apk
+            storage/android-releases/JOYFLICKX-v*-android-release.aab
+            storage/android-releases/release-manifest.json
+          if-no-files-found: error
+          retention-days: 30
+          

@@ -1,0 +1,6 @@
+{
+  "name": "JOYFLICKX",
+  "description": "JOYFLICKX is a modern social platform for sharing short videos, long videos, Flick Tales, and connecting with creators worldwide.",
+  "requestFramePermissions": ["camera", "microphone"],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

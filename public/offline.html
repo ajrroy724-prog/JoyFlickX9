@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>JOYFLICKX — Connection Unavailable</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        min-height: 100%;
+        background: radial-gradient(circle at top, #12234d 0%, #071127 58%, #040915 100%);
+        color: #f8fafc;
+        font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom));
+      }
+      .card {
+        width: 100%;
+        max-width: 390px;
+        background: rgba(12, 26, 58, 0.92);
+        border: 1px solid rgba(56, 189, 248, 0.22);
+        border-radius: 24px;
+        padding: 32px 24px;
+        text-align: center;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+      .logo {
+        width: 72px;
+        height: 72px;
+        margin: 0 auto 18px;
+        border-radius: 20px;
+        overflow: hidden;
+        box-shadow: 0 12px 30px rgba(37, 99, 235, 0.35);
+      }
+      h1 {
+        margin: 0 0 8px;
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: -0.01em;
+        color: #ffffff;
+      }
+      p {
+        margin: 0 0 22px;
+        font-size: 14px;
+        line-height: 1.55;
+        color: #cbd5e1;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 100%;
+        min-height: 48px;
+        padding: 12px 20px;
+        border: none;
+        border-radius: 14px;
+        background: #2563eb;
+        color: #ffffff;
+        font-size: 15px;
+        font-weight: 600;
+        cursor: pointer;
+        transition: background 150ms ease, transform 150ms ease;
+      }
+      .btn:active {
+        transform: scale(0.98);
+        background: #1d4ed8;
+      }
+      .meta {
+        margin-top: 16px;
+        font-size: 12px;
+        color: #94a3b8;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card" role="main">
+      <div class="logo" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="72" height="72">
+          <defs>
+            <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#0B1124" />
+              <stop offset="100%" stop-color="#060811" />
+            </linearGradient>
+            <linearGradient id="brand" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#3B82F6" />
+              <stop offset="55%" stop-color="#6366F1" />
+              <stop offset="100%" stop-color="#8B5CF6" />
+            </linearGradient>
+            <linearGradient id="smile" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stop-color="#F59E0B" />
+              <stop offset="100%" stop-color="#FBBF24" />
+            </linearGradient>
+          </defs>
+          <rect width="512" height="512" rx="112" fill="url(#bg)" />
+          <rect x="64" y="64" width="384" height="384" rx="88" fill="url(#brand)" opacity="0.16" />
+          <rect x="88" y="88" width="336" height="336" rx="76" fill="url(#brand)" />
+          <polygon points="214,174 342,252 214,330" fill="#FFFFFF" />
+          <path d="M158 358 Q256 410 356 356" fill="none" stroke="url(#smile)" stroke-width="20" stroke-linecap="round" />
+          <path d="M342 346 L364 355 L351 376" fill="none" stroke="url(#smile)" stroke-width="16" stroke-linecap="round" stroke-linejoin="round" />
+        </svg>
+      </div>
+      <h1>Unable to reach JOYFLICKX</h1>
+      <p>
+        Check your Wi-Fi or mobile data connection and try again. Your account and saved content remain safe on the server.
+      </p>
+      <button type="button" class="btn" id="retryBtn">Retry Connection</button>
+      <div class="meta" id="statusText">JOYFLICKX Android App</div>
+    </main>
+    <script>
+      (function () {
+        var btn = document.getElementById('retryBtn');
+        var status = document.getElementById('statusText');
+        function retry() {
+          if (status) status.textContent = 'Reconnecting to JOYFLICKX...';
+          if (window.JoyflickxAndroidBridge && typeof window.JoyflickxAndroidBridge.reloadApp === 'function') {
+            window.JoyflickxAndroidBridge.reloadApp();
+          } else {
+            window.location.reload();
+          }
+        }
+        if (btn) btn.addEventListener('click', retry);
+        window.addEventListener('online', retry);
+      })();
+    </script>
+  </body>
+</html>
